@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dosya Atölyesi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.hero{padding:40px 0 24px}
+.hero h1{font-size:clamp(38px,6vw,60px)}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:20px}
+.tool{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;align-items:center;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
+.tool:hover{border-color:var(--acc)}
+.tool h2{font-size:26px;margin:0 0 6px}
+.tool ul{margin:8px 0 0;padding-left:18px;color:var(--mut)}
+.tool svg{width:120px;height:120px}
+.note{margin-top:28px;display:flex;gap:12px;align-items:center;color:var(--mut)}
+.note i{flex:none;width:12px;height:12px;border-radius:50%;background:#2fa36b}
+@media(max-width:480px){.tool{grid-template-columns:1fr}.tool svg{width:84px;height:84px}}
+</style>
+</head>
+<body>
+<div class="top"><a class="home" href="index.html"><i></i>Dosya Atölyesi</a>
+<nav><a href="pdf.html">PDF</a><a href="foto.html">Fotoğraf</a></nav></div>
+<main>
+<section class="hero">
+<h1>PDF ve fotoğraflarını<br>kendi bilgisayarında düzenle</h1>
+<p class="lead">Her şey tarayıcının içinde çalışır. Dosyaların hiçbir sunucuya yüklenmez.</p>
+</section>
+<div class="tools">
+<a class="tool" href="pdf.html">
+<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="30" y="14" width="62" height="84" rx="8" fill="var(--line)"/><rect x="20" y="24" width="62" height="84" rx="8" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/><rect x="32" y="40" width="38" height="5" rx="2" fill="var(--mut)"/><rect x="32" y="52" width="30" height="5" rx="2" fill="var(--mut)"/><rect x="32" y="64" width="34" height="5" rx="2" fill="var(--mut)"/><path d="M14 84h76" stroke="var(--acc)" stroke-width="4" stroke-dasharray="7 6"/><circle cx="98" cy="84" r="9" fill="var(--acc)"/></svg>
+<div><h2>PDF araçları</h2>
+<ul><li>Birleştir, böl, aralıklara ayır</li><li>Sayfa sil, sırala, döndür</li><li>Kenar kırp, görsele çevir</li><li>Fotoğraflardan PDF yap</li></ul></div>
+</a>
+<a class="tool" href="foto.html">
+<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="14" y="22" width="92" height="76" rx="10" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/><path d="M14 84l28-28 22 20 14-12 28 24" fill="none" stroke="var(--ink)" stroke-width="3"/><circle cx="80" cy="44" r="9" fill="var(--acc)"/><path d="M34 10v24M10 34h24M86 110V86h24" stroke="var(--acc)" stroke-width="4"/></svg>
+<div><h2>Fotoğraf araçları</h2>
+<ul><li>Kırp, döndür, aynala</li><li>Boyutlandır ve sıkıştır</li><li>JPG, PNG, WebP dönüştür</li><li>Parlaklık, kontrast, toplu işlem</li></ul></div>
+</a>
+</div>
+<p class="note"><i></i>İnternet olmadan da çalışır. Gerekli kütüphaneler lib klasöründe.</p>
+</main>
+</body>
+</html>

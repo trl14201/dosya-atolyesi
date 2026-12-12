@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF araçları · Dosya Atölyesi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
+.pg{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px;cursor:pointer;user-select:none;position:relative}
+.pg.sel{border-color:var(--acc);background:var(--soft)}
+.pg.drag{opacity:.35}
+.pg.before{box-shadow:-6px 0 0 -2px var(--acc)}
+.pg.after{box-shadow:6px 0 0 -2px var(--acc)}
+.th{aspect-ratio:1;display:flex;align-items:center;justify-content:center}
+.th canvas{max-width:100%;max-height:100%;box-shadow:0 1px 4px rgba(0,0,0,.25);background:#fff}
+.lb{display:flex;gap:6px;align-items:baseline;margin-top:6px;font-size:13px}
+.lb b{font-size:15px}
+.lb span{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg .ck{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;display:none;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.pg.sel .ck{display:flex}
+aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:76px}
+@media(max-width:900px){aside{position:static}}
+aside .panel{display:flex;flex-direction:column;gap:10px}
+aside .panel p{margin:0}
+.opts{display:flex;flex-direction:column;gap:6px}
+.opts label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px}
+.cropbox{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:20px;padding:20px}
+@media(max-width:700px){.cropbox{grid-template-columns:minmax(0,1fr)}}
+.cv{position:relative;display:flex;justify-content:center;align-items:center;background:var(--bg);border-radius:12px;padding:12px;min-height:320px}
+.cv div{position:relative;line-height:0}
+.cv canvas{max-width:100%;max-height:62vh}
+#cpOv{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.mg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mg input{width:100%}
+</style>
+</head>
+<body>
+<div class="top"><a class="home" href="index.html"><i></i>Dosya Atölyesi</a>
+<nav><a href="pdf.html" aria-current="page">PDF</a><a href="foto.html">Fotoğraf</a></nav></div>
+<main>
+<h1>PDF araçları</h1>
+<p class="lead">PDF ya da fotoğraf ekle. Sayfaları sürükleyerek sırala, seç, döndür, kırp. Sonra tek dosya olarak kaydet veya parçalara böl.</p>
+<input type="file" id="file" accept="application/pdf,.pdf,image/*" multiple hidden>
+
+<div class="drop" id="empty" tabindex="0" role="button">
+  <b>PDF veya fotoğrafları buraya bırak</b>
+  <span>ya da tıklayıp seç · birden fazla dosya birleşir</span>
+  <button class="pri" type="button" tabindex="-1">Dosya seç</button>
+</div>
+
+<div id="work" hidden>
+<div class="bar">
+  <button id="bAdd" class="pri">+ Dosya ekle</button>
+  <span class="sep"></span>
+  <button id="bAll">Tümünü seç</button>
+  <button id="bNone" data-need-sel>Seçimi kaldır</button>
+  <button id="bInv">Ters seç</button>
+  <span class="sep"></span>
+  <button id="bL" data-need-sel title="Sola döndür">⟲ Döndür</button>
+  <button id="bR" data-need-sel title="Sağa döndür">⟳ Döndür</button>
+  <button id="bCrop" data-need-sel>Kırp…</button>
+  <button id="bPrev" data-need-sel title="Seçilenleri bir sola taşı">◀ Taşı</button>
+  <button id="bNext" data-need-sel title="Seçilenleri bir sağa taşı">Taşı ▶</button>
+  <button id="bDel" data-need-sel class="dan">Sil</button>
+  <span class="sep"></span>
+  <button id="bUndo" disabled>Geri al</button>
+  <button id="bClear">Temizle</button>
+  <span class="info" id="count"></span>
+</div>
+<div class="layout">
+  <div id="grid"></div>
+  <aside>
+    <div class="panel">
+      <h2>Tek PDF olarak kaydet</h2>
+      <p class="hint">Eklenen tüm dosyalar ekrandaki sırayla birleşir.</p>
+      <div class="field"><label for="fname">Dosya adı</label><input id="fname" value="birlesik"></div>
+      <div class="opts"><label><input type="checkbox" id="onlySel"> Yalnızca seçili sayfalar</label></div>
+      <button class="pri" id="bSave">PDF indir</button>
+    </div>
+    <div class="panel">
+      <h2>Böl</h2>
+      <div class="opts">
+        <label><input type="radio" name="sp" value="each" checked> Her sayfa ayrı dosya</label>
+        <label><input type="radio" name="sp" value="n"> Her <input id="spN" type="number" min="1" value="2" style="width:70px"> sayfada bir</label>
+        <label><input type="radio" name="sp" value="rng"> Aralıklara göre</label>
+        <input id="spR" placeholder="ör. 1-3, 4-6, 9">
+        <span class="hint">Her virgül ayrı bir dosya olur. Numaralar ekrandaki sırayı izler.</span>
+      </div>
+      <button id="bSplit">Böl ve ZIP indir</button>
+    </div>
+    <div class="panel">
+      <h2>Görsele çevir</h2>
+      <div class="row">
+        <select id="imFmt" aria-label="Biçim"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option></select>
+        <select id="imDpi" aria-label="Çözünürlük"><option value="72">72 DPI</option><option value="150" selected>150 DPI</option><option value="300">300 DPI</option></select>
+      </div>
+      <div class="opts"><label><input type="checkbox" id="imSel"> Yalnızca seçili sayfalar</label></div>
+      <button id="bImg">Görselleri indir</button>
+    </div>
+  </aside>
+</div>
+</div>
+</main>
+
+<dialog id="cropDlg">
+<form method="dialog" class="cropbox" id="cropForm">
+  <div class="cv"><div><canvas id="cpPv"></canvas><canvas id="cpOv"></canvas></div></div>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <h2>Kenarları kırp</h2>
+    <p class="hint" style="margin:0">Önizlemede sürükleyerek alan çiz ya da kenar paylarını yüzde olarak gir.</p>
+    <div class="mg">
+      <div class="field"><label for="cT">Üst %</label><input id="cT" type="number" min="0" max="95" step="0.5"></div>
+      <div class="field"><label for="cB">Alt %</label><input id="cB" type="number" min="0" max="95" step="0.5"></div>
+      <div class="field"><label for="cL">Sol %</label><input id="cL" type="number" min="0" max="95" step="0.5"></div>
+      <div class="field"><label for="cR">Sağ %</label><input id="cR" type="number" min="0" max="95" step="0.5"></div>
+    </div>
+    <span class="hint" id="cpInfo"></span>
+    <button type="button" id="cpReset">Sıfırla</button>
+    <div class="row" style="margin-top:auto">
+      <button value="cancel">İptal</button>
+      <button value="ok" class="pri" id="cpOk">Uygula</button>
+    </div>
+  </div>
+</form>
+</dialog>
+
+<div class="status" id="status" hidden></div>
+
+<script src="lib/pdf-lib.min.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="lib/pdf.worker.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+if(!window.PDFLib||!window.pdfjsLib||!window.JSZip){
+  $('.lead').textContent='Araç kütüphaneleri yüklenemedi. lib klasörünün bu sayfanın yanında olduğundan emin ol.';
+}
+const {PDFDocument,degrees}=window.PDFLib||{};
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+
+let srcs=[],pages=[],uid=0,anchor=null,undo=[];
+const st=$('#status');let stT;
+function msg(t,ms){st.textContent=t;st.hidden=false;clearTimeout(stT);if(ms)stT=setTimeout(()=>st.hidden=true,ms)}
+const hide=()=>{st.hidden=true};
+
+// crop is stored as [top,right,bottom,left] fractions of the page box before any rotation
+const turns=p=>((p.r0+p.rot)/90)%4;
+const vis=p=>{const k=turns(p);return [0,1,2,3].map(i=>p.crop[(i-k+4)%4])};
+const setVis=(p,v)=>{const k=turns(p);p.crop=[0,1,2,3].map(j=>v[(j+k)%4])};
+
+function snap(){undo.push(pages.map(p=>({...p,crop:[...p.crop]})));if(undo.length>50)undo.shift();$('#bUndo').disabled=false}
+function doUndo(){if(!undo.length)return;pages=undo.pop();$('#bUndo').disabled=!undo.length;draw()}
+
+async function imgToPdf(f,bytes){
+  const d=await PDFDocument.create();let im;
+  if(f.type=='image/jpeg')im=await d.embedJpg(bytes);
+  else if(f.type=='image/png')im=await d.embedPng(bytes);
+  else{const b=await createImageBitmap(f),c=document.createElement('canvas');c.width=b.width;c.height=b.height;c.getContext('2d').drawImage(b,0,0);
+    const bl=await new Promise(r=>c.toBlob(r,'image/png'));im=await d.embedPng(new Uint8Array(await bl.arrayBuffer()))}
+  const pg=d.addPage([im.width,im.height]);pg.drawImage(im,{x:0,y:0,width:im.width,height:im.height});
+  return d.save();
+}
+async function thumb(pg){
+  const v1=pg.getViewport({scale:1}),s=280/Math.max(v1.width,v1.height),vp=pg.getViewport({scale:s});
+  const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  await pg.render({canvasContext:x,viewport:vp}).promise;return c;
+}
+async function addFiles(list){
+  list=[...list];if(!list.length)return;
+  snap();let n=0;
+  for(const f of list){
+    try{
+      msg(`${f.name} okunuyor…`);
+      let bytes=new Uint8Array(await f.arrayBuffer());
+      const isPdf=f.type=='application/pdf'||/\.pdf$/i.test(f.name);
+      if(!isPdf){if(!f.type.startsWith('image/'))throw new Error('desteklenmeyen dosya');bytes=await imgToPdf(f,bytes)}
+      const lib=await PDFDocument.load(bytes,{ignoreEncryption:true});
+      const js=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
+      const s=srcs.push({name:f.name.replace(/\.[^.]+$/,''),lib,js})-1;
+      for(let i=0;i<js.numPages;i++){
+        msg(`${f.name}: sayfa ${i+1}/${js.numPages}`);
+        const pg=await js.getPage(i+1);
+        pages.push({id:uid++,s,i,r0:((pg.rotate%360)+360)%360,rot:0,crop:[0,0,0,0],sel:false,base:await thumb(pg)});
+        n++;if(i%6==0||i==js.numPages-1)draw();
+      }
+      if(srcs.length==1&&pages.length)$('#fname').value=srcs[0].name+'-duzenlenmis';
+    }catch(e){msg(`${f.name} açılamadı: ${e.message}`,5000);console.error(e);continue}
+  }
+  draw();if(n)msg(`${n} sayfa eklendi`,2000);
+}
+
+function disp(p){
+  const k=p.rot+'|'+p.crop;if(p.dc&&p.dk==k)return p.dc;
+  const b=p.base,q=(p.rot/90)%2,c=document.createElement('canvas');
+  c.width=q?b.height:b.width;c.height=q?b.width:b.height;
+  const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(p.rot*Math.PI/180);x.drawImage(b,-b.width/2,-b.height/2);x.setTransform(1,0,0,1,0,0);
+  shade(x,c.width,c.height,vis(p));p.dc=c;p.dk=k;return c;
+}
+function shade(x,W,H,v){
+  if(!v.some(a=>a>0))return;
+  x.fillStyle='rgba(18,20,24,.6)';const ih=H*(1-v[0]-v[2]);
+  x.fillRect(0,0,W,H*v[0]);x.fillRect(0,H*(1-v[2]),W,H*v[2]);
+  x.fillRect(0,H*v[0],W*v[3],ih);x.fillRect(W*(1-v[1]),H*v[0],W*v[1],ih);
+  x.strokeStyle='#e2462f';x.lineWidth=Math.max(2,W/150);x.strokeRect(W*v[3],H*v[0],W*(1-v[1]-v[3]),ih);
+}
+
+function draw(){
+  const g=$('#grid');g.textContent='';
+  pages.forEach((p,n)=>{
+    const d=document.createElement('div');d.className='pg'+(p.sel?' sel':'');d.draggable=true;d.dataset.id=p.id;d.tabIndex=0;
+    d.setAttribute('role','checkbox');d.setAttribute('aria-checked',p.sel);d.setAttribute('aria-label','Sayfa '+(n+1));
+    const t=document.createElement('div');t.className='th';t.append(disp(p));
+    const l=document.createElement('div');l.className='lb';const b=document.createElement('b'),sp=document.createElement('span');
+    b.textContent=n+1;sp.textContent=srcs[p.s].name;l.append(b,sp);
+    const ck=document.createElement('span');ck.className='ck';ck.textContent='✓';
+    d.append(t,l,ck);g.append(d);
+  });
+  $('#empty').hidden=pages.length>0;$('#work').hidden=!pages.length;
+  const ns=pages.filter(p=>p.sel).length;
+  $('#count').textContent=`${pages.length} sayfa`+(ns?` · ${ns} seçili`:'');
+  document.querySelectorAll('[data-need-sel]').forEach(b=>b.disabled=!ns);
+}
+const selected=()=>pages.filter(p=>p.sel);
+const byId=id=>pages.find(p=>p.id==id);
+
+// selection
+function toggle(id,shift){
+  const p=byId(id);if(!p)return;
+  if(shift&&anchor!=null){const a=pages.findIndex(q=>q.id==anchor),b=pages.indexOf(p);const[lo,hi]=a<b?[a,b]:[b,a];for(let i=lo;i<=hi;i++)pages[i].sel=true}
+  else{p.sel=!p.sel;anchor=p.id}
+  draw();
+}
+$('#grid').addEventListener('click',e=>{const d=e.target.closest('.pg');if(d)toggle(d.dataset.id,e.shiftKey)});
+$('#grid').addEventListener('keydown',e=>{const d=e.target.closest('.pg');if(d&&(e.key==' '||e.key=='Enter')){e.preventDefault();toggle(d.dataset.id,e.shiftKey);$(`.pg[data-id="${d.dataset.id}"]`)?.focus()}});
+
+// drag to reorder
+let dragId=null;
+const clr=()=>document.querySelectorAll('.before,.after').forEach(n=>n.classList.remove('before','after'));
+$('#grid').addEventListener('dragstart',e=>{const d=e.target.closest('.pg');if(!d)return;dragId=+d.dataset.id;d.classList.add('drag');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','')});
+$('#grid').addEventListener('dragend',()=>{dragId=null;clr();document.querySelectorAll('.drag').forEach(n=>n.classList.remove('drag'))});
+$('#grid').addEventListener('dragover',e=>{if(dragId==null)return;const d=e.target.closest('.pg');e.preventDefault();clr();if(!d)return;
+  const r=d.getBoundingClientRect();d.classList.add(e.clientX<r.left+r.width/2?'before':'after')});
+$('#grid').addEventListener('drop',e=>{if(dragId==null)return;e.preventDefault();const d=e.target.closest('.pg');clr();if(!d||+d.dataset.id==dragId)return;
+  const r=d.getBoundingClientRect(),after=e.clientX>=r.left+r.width/2;
+  const mv=byId(dragId).sel?selected():[byId(dragId)];
+  const tgt=byId(d.dataset.id);if(mv.includes(tgt))return;
+  snap();pages=pages.filter(p=>!mv.includes(p));let i=pages.indexOf(tgt)+(after?1:0);pages.splice(i,0,...mv);draw()});
+
+// toolbar
+$('#bAdd').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+$('#bAll').onclick=()=>{pages.forEach(p=>p.sel=true);draw()};
+$('#bNone').onclick=()=>{pages.forEach(p=>p.sel=false);draw()};
+$('#bInv').onclick=()=>{pages.forEach(p=>p.sel=!p.sel);draw()};
+const rot=d=>{snap();selected().forEach(p=>p.rot=(p.rot+d+360)%360);draw()};
+$('#bL').onclick=()=>rot(-90);$('#bR').onclick=()=>rot(90);
+$('#bDel').onclick=()=>{snap();pages=pages.filter(p=>!p.sel);draw();msg('Silindi. Geri almak için Ctrl+Z',2500)};
+function move(dir){
+  snap();const idx=pages.map((p,i)=>p.sel?i:-1).filter(i=>i>=0);
+  if(dir<0){for(const i of idx)if(i>0&&!pages[i-1].sel)[pages[i-1],pages[i]]=[pages[i],pages[i-1]]}
+  else{for(const i of idx.reverse())if(i<pages.length-1&&!pages[i+1].sel)[pages[i+1],pages[i]]=[pages[i],pages[i+1]]}
+  draw();
+}
+$('#bPrev').onclick=()=>move(-1);$('#bNext').onclick=()=>move(1);
+$('#bUndo').onclick=doUndo;
+$('#bClear').onclick=()=>{snap();pages=[];draw()};
+addEventListener('keydown',e=>{
+  if(e.target.matches('input,select,textarea')||$('#cropDlg').open)return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='z'){e.preventDefault();doUndo()}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='a'&&pages.length){e.preventDefault();$('#bAll').click()}
+  else if((e.key=='Delete'||e.key=='Backspace')&&selected().length){e.preventDefault();$('#bDel').click()}
+});
+
+// drop zone
+const dz=$('#empty');
+dz.onclick=()=>$('#file').click();
+dz.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();$('#file').click()}};
+addEventListener('dragover',e=>{if(dragId==null&&e.dataTransfer.types.includes('Files')){e.preventDefault();dz.classList.add('over')}});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)dz.classList.remove('over')});
+addEventListener('drop',e=>{if(dragId!=null||!e.dataTransfer.files.length)return;e.preventDefault();dz.classList.remove('over');addFiles(e.dataTransfer.files)});
+
+// output
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+const clean=s=>(s||'belge').replace(/[\\/:*?"<>|]+/g,'-').trim()||'belge';
+async function build(list){
+  const out=await PDFDocument.create();
+  for(let n=0;n<list.length;n++){
+    const p=list[n];if(list.length>20&&n%10==0)msg(`PDF hazırlanıyor… ${n}/${list.length}`);
+    const [cp]=await out.copyPages(srcs[p.s].lib,[p.i]);
+    cp.setRotation(degrees((p.r0+p.rot)%360));
+    const [t,r,b,l]=p.crop;
+    if(t||r||b||l){const bx=cp.getCropBox(),x=bx.x+bx.width*l,y=bx.y+bx.height*b,w=bx.width*(1-l-r),h=bx.height*(1-t-b);cp.setCropBox(x,y,w,h);cp.setMediaBox(x,y,w,h)}
+    out.addPage(cp);
+  }
+  return new Blob([await out.save()],{type:'application/pdf'});
+}
+async function guard(fn){try{await fn()}catch(e){console.error(e);msg('Hata: '+e.message,6000)}}
+$('#bSave').onclick=()=>guard(async()=>{
+  const list=$('#onlySel').checked?selected():pages;
+  if(!list.length)return msg('Seçili sayfa yok',2500);
+  msg('PDF hazırlanıyor…');dl(await build(list),clean($('#fname').value)+'.pdf');msg('PDF indirildi',2500);
+});
+function groups(){
+  const m=document.querySelector('[name=sp]:checked').value,N=pages.length;
+  if(m=='each')return pages.map(p=>[p]);
+  if(m=='n'){const k=Math.max(1,+$('#spN').value|0),g=[];for(let i=0;i<N;i+=k)g.push(pages.slice(i,i+k));return g}
+  const txt=$('#spR').value.trim();if(!txt)throw new Error('Aralık gir, ör. 1-3, 4-6');
+  return txt.split(/[,;]+/).map(s=>s.trim()).filter(Boolean).map(s=>{
+    const mm=s.match(/^(\d+)\s*(?:-\s*(\d*))?$/);if(!mm)throw new Error(`"${s}" geçerli bir aralık değil`);
+    const a=+mm[1],b=mm[2]===undefined?a:(mm[2]===''?N:+mm[2]);
+    if(a<1||b>N||a>b)throw new Error(`"${s}" 1–${N} arasında olmalı`);
+    return pages.slice(a-1,b);
+  });
+}
+$('#bSplit').onclick=()=>guard(async()=>{
+  const gs=groups(),base=clean($('#fname').value),zip=new JSZip(),w=String(gs.length).length;
+  for(let i=0;i<gs.length;i++){msg(`Bölünüyor… ${i+1}/${gs.length}`);
+    const first=pages.indexOf(gs[i][0])+1,last=pages.indexOf(gs[i][gs[i].length-1])+1;
+    zip.file(`${base}-${String(i+1).padStart(w,'0')}_s${first}${last>first?'-'+last:''}.pdf`,await build(gs[i]))}
+  msg('ZIP hazırlanıyor…');dl(await zip.generateAsync({type:'blob'}),base+'-parcalar.zip');msg(`${gs.length} dosya indirildi`,2500);
+});
+async function toImg(p,dpi,type){
+  const pg=await srcs[p.s].js.getPage(p.i+1),vp=pg.getViewport({scale:dpi/72,rotation:(p.r0+p.rot)%360});
+  let c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  await pg.render({canvasContext:x,viewport:vp}).promise;
+  const v=vis(p);
+  if(v.some(a=>a)){const o=document.createElement('canvas'),sx=c.width*v[3],sy=c.height*v[0];o.width=Math.round(c.width*(1-v[1]-v[3]));o.height=Math.round(c.height*(1-v[0]-v[2]));o.getContext('2d').drawImage(c,-sx,-sy);c=o}
+  return new Promise(r=>c.toBlob(r,type,.92));
+}
+$('#bImg').onclick=()=>guard(async()=>{
+  const list=$('#imSel').checked?selected():pages;if(!list.length)return msg('Seçili sayfa yok',2500);
+  const type=$('#imFmt').value,dpi=+$('#imDpi').value,ext=type=='image/png'?'png':'jpg',base=clean($('#fname').value);
+  if(list.length==1){msg('Görsel hazırlanıyor…');dl(await toImg(list[0],dpi,type),`${base}-s${pages.indexOf(list[0])+1}.${ext}`);return msg('İndirildi',2000)}
+  const zip=new JSZip(),w=String(pages.length).length;
+  for(let i=0;i<list.length;i++){msg(`Görseller… ${i+1}/${list.length}`);zip.file(`${base}-s${String(pages.indexOf(list[i])+1).padStart(w,'0')}.${ext}`,await toImg(list[i],dpi,type))}
+  msg('ZIP hazırlanıyor…');dl(await zip.generateAsync({type:'blob'}),base+'-gorseller.zip');msg(`${list.length} görsel indirildi`,2500);
+});
+
+// crop dialog
+const dlg=$('#cropDlg'),pv=$('#cpPv'),ov=$('#cpOv'),ins=['#cT','#cR','#cB','#cL'].map(s=>$(s));
+let cv=[0,0,0,0];
+function paintOv(){ov.width=pv.width;ov.height=pv.height;const x=ov.getContext('2d');x.clearRect(0,0,ov.width,ov.height);shade(x,ov.width,ov.height,cv);
+  const p=selected()[0];$('#cpInfo').textContent=`Önizleme: sayfa ${pages.indexOf(p)+1}`}
+function fromInputs(){cv=ins.map(i=>Math.min(95,Math.max(0,+i.value||0))/100);
+  if(cv[0]+cv[2]>.95)cv[2]=.95-cv[0];if(cv[1]+cv[3]>.95)cv[1]=.95-cv[3];paintOv()}
+const toInputs=()=>ins.forEach((i,n)=>i.value=+(cv[n]*100).toFixed(1));
+ins.forEach(i=>i.oninput=fromInputs);
+$('#cpReset').onclick=()=>{cv=[0,0,0,0];toInputs();paintOv()};
+$('#bCrop').onclick=()=>guard(async()=>{
+  const sel=selected();if(!sel.length)return;const p=sel[0];
+  const pg=await srcs[p.s].js.getPage(p.i+1),v1=pg.getViewport({scale:1,rotation:(p.r0+p.rot)%360}),vp=pg.getViewport({scale:Math.min(2,900/Math.max(v1.width,v1.height)),rotation:(p.r0+p.rot)%360});
+  pv.width=Math.round(vp.width);pv.height=Math.round(vp.height);const x=pv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,pv.width,pv.height);
+  await pg.render({canvasContext:x,viewport:vp}).promise;
+  cv=vis(p);toInputs();paintOv();$('#cpOk').textContent=sel.length>1?`${sel.length} sayfaya uygula`:'Uygula';dlg.showModal();
+});
+let d0=null;
+const pt=e=>{const r=ov.getBoundingClientRect();return [Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
+ov.onpointerdown=e=>{d0=pt(e);ov.setPointerCapture(e.pointerId)};
+ov.onpointermove=e=>{if(!d0)return;const p=pt(e);if(Math.abs(p[0]-d0[0])<.01&&Math.abs(p[1]-d0[1])<.01)return;
+  cv=[Math.min(p[1],d0[1]),1-Math.max(p[0],d0[0]),1-Math.max(p[1],d0[1]),Math.min(p[0],d0[0])];toInputs();paintOv()};
+ov.onpointerup=()=>{d0=null};
+dlg.addEventListener('close',()=>{if(dlg.returnValue!='ok')return;snap();selected().forEach(p=>setVis(p,cv));draw();dlg.returnValue=''});
+
+draw();
+}
+</script>
+</body>
+</html>

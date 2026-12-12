@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fotoğraf araçları · Dosya Atölyesi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.ed{display:grid;grid-template-columns:150px minmax(0,1fr) 320px;gap:18px;align-items:start}
+.list{display:flex;flex-direction:column;gap:10px;max-height:78vh;overflow-y:auto;padding:2px}
+.it{flex:none;width:140px;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;position:relative;text-align:left;display:block;min-height:0;font-weight:400}
+.it.on{border-color:var(--acc)}
+.it img{width:100%;height:90px;object-fit:contain;display:block;background:var(--bg);border-radius:6px}
+.it span{display:block;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}
+.it .x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
+.stage{background:repeating-conic-gradient(light-dark(#e9e6de,#22252c) 0 25%,transparent 0 50%) 0 0/22px 22px;border:1px solid var(--line);border-radius:16px;min-height:60vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.stage div{position:relative;line-height:0}
+#pv{max-width:100%;max-height:72vh;display:block}
+#ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.side{display:flex;flex-direction:column;gap:14px}
+.side .panel{display:flex;flex-direction:column;gap:10px}
+.sl{display:grid;grid-template-columns:96px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:14px}
+.sl output{font-size:13px;color:var(--mut);text-align:right}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two input,.two select{width:100%}
+#size{font-size:14px;color:var(--mut)}
+#size b{color:var(--ink);font-size:16px}
+@media(max-width:1080px){.ed{grid-template-columns:minmax(0,1fr) 320px}.list{grid-column:1/-1;flex-direction:row;overflow-x:auto;max-height:none}}
+@media(max-width:760px){.ed{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="top"><a class="home" href="index.html"><i></i>Dosya Atölyesi</a>
+<nav><a href="pdf.html">PDF</a><a href="foto.html" aria-current="page">Fotoğraf</a></nav></div>
+<main>
+<h1>Fotoğraf araçları</h1>
+<p class="lead">Kırp, döndür, boyutlandır, renk ayarla ve istediğin biçimde kaydet. Birden çok fotoğrafı aynı ayarla toplu işleyebilirsin.</p>
+<input type="file" id="file" accept="image/*" multiple hidden>
+
+<div class="drop" id="empty" tabindex="0" role="button">
+  <b>Fotoğrafları buraya bırak</b>
+  <span>ya da tıklayıp seç · JPG, PNG, WebP, GIF, BMP</span>
+  <button class="pri" type="button" tabindex="-1">Fotoğraf seç</button>
+</div>
+
+<div id="work" hidden>
+<div class="bar">
+  <button id="bAdd" class="pri">+ Fotoğraf ekle</button>
+  <span class="sep"></span>
+  <button id="bRL" title="Sola döndür">⟲ 90°</button>
+  <button id="bRR" title="Sağa döndür">⟳ 90°</button>
+  <button id="bFH">⇋ Yatay aynala</button>
+  <button id="bFV">⇵ Dikey aynala</button>
+  <span class="sep"></span>
+  <label for="asp" style="color:var(--ink)">Kırpma oranı</label>
+  <select id="asp"><option value="0">Serbest</option><option value="1">1:1</option><option value="1.3333">4:3</option><option value="0.75">3:4</option><option value="1.7778">16:9</option><option value="0.5625">9:16</option><option value="1.5">3:2</option><option value="0.6667">2:3</option></select>
+  <button id="bCropX">Kırpmayı kaldır</button>
+  <span class="sep"></span>
+  <button id="bUndo" disabled>Geri al</button>
+  <button id="bReset">Bu fotoğrafı sıfırla</button>
+  <span class="info" id="dims"></span>
+</div>
+<div class="ed">
+  <div class="list" id="list"></div>
+  <div class="stage"><div><canvas id="pv"></canvas><canvas id="ov"></canvas></div></div>
+  <div class="side">
+    <div class="panel">
+      <h2>Renk ve ışık</h2>
+      <div id="sliders"></div>
+    </div>
+    <div class="panel">
+      <h2>Boyut</h2>
+      <select id="rsM" aria-label="Boyutlandırma">
+        <option value="none">Orijinal boyut</option>
+        <option value="pct">Yüzde</option>
+        <option value="fit">En fazla (sığdır)</option>
+        <option value="exact">Tam ölçü</option>
+      </select>
+      <div class="two" id="rsA" hidden>
+        <div class="field"><label for="rsW">Genişlik px</label><input id="rsW" type="number" min="1"></div>
+        <div class="field"><label for="rsH">Yükseklik px</label><input id="rsH" type="number" min="1"></div>
+      </div>
+      <div class="field" id="rsP" hidden><label for="rsPc">Yüzde</label><input id="rsPc" type="number" min="1" max="400" value="50"></div>
+      <span class="hint" id="rsHint"></span>
+    </div>
+    <div class="panel">
+      <h2>Kaydet</h2>
+      <div class="two">
+        <select id="fmt" aria-label="Biçim"><option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option><option value="same">Aynı biçim</option></select>
+        <input id="nm" aria-label="Dosya adı eki" value="-duzenli">
+      </div>
+      <div class="sl" id="qRow"><label for="q">Kalite</label><input type="range" id="q" min="30" max="100" value="88"><output id="qo">88</output></div>
+      <div id="size">Çıktı: <b>—</b></div>
+      <button class="pri" id="bSave">Bu fotoğrafı indir</button>
+      <button id="bCopy">Renk ve döndürmeyi tümüne kopyala</button>
+      <button id="bAllZip">Tümünü işle ve ZIP indir</button>
+      <span class="hint">Boyut ve biçim ayarı tüm fotoğraflara uygulanır. Kırpma her fotoğrafa özeldir.</span>
+    </div>
+  </div>
+</div>
+</div>
+</main>
+<div class="status" id="status" hidden></div>
+
+<script src="lib/jszip.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const ADJ=[['b','Parlaklık',0,200,100,'%'],['c','Kontrast',0,200,100,'%'],['s','Doygunluk',0,300,100,'%'],['g','Siyah-beyaz',0,100,0,'%'],['sp','Sepya',0,100,0,'%'],['bl','Bulanık',0,20,0,'px']];
+const DEF=()=>({rot:0,fh:false,fv:false,crop:null,adj:Object.fromEntries(ADJ.map(a=>[a[0],a[4]]))});
+let items=[],cur=-1,undo=[];
+const it=()=>items[cur];
+const st=$('#status');let stT;
+function msg(t,ms){st.textContent=t;st.hidden=false;clearTimeout(stT);if(ms)stT=setTimeout(()=>st.hidden=true,ms)}
+
+$('#sliders').innerHTML=ADJ.map(a=>`<div class="sl"><label for="a_${a[0]}">${a[1]}</label><input type="range" id="a_${a[0]}" data-k="${a[0]}" min="${a[2]}" max="${a[3]}" value="${a[4]}"><output id="o_${a[0]}">${a[4]}</output></div>`).join('');
+
+const ed=x=>({rot:x.rot,fh:x.fh,fv:x.fv,crop:x.crop&&{...x.crop},adj:{...x.adj}});
+function snap(){if(!it())return;undo.push({i:cur,s:ed(it())});if(undo.length>80)undo.shift();$('#bUndo').disabled=false}
+function doUndo(){const u=undo.pop();if(!u)return;if(items[u.i])Object.assign(items[u.i],u.s);cur=u.i<items.length?u.i:cur;$('#bUndo').disabled=!undo.length;sync();render()}
+
+async function addFiles(fs){
+  fs=[...fs].filter(f=>f.type.startsWith('image/'));if(!fs.length)return msg('Görsel dosyası bulunamadı',2500);
+  for(const f of fs){
+    try{msg(`${f.name} açılıyor…`);
+      const bmp=await createImageBitmap(f,{imageOrientation:'from-image'});
+      items.push({name:f.name.replace(/\.[^.]+$/,''),type:f.type,size:f.size,bmp,w:bmp.width,h:bmp.height,url:URL.createObjectURL(f),...DEF()});
+    }catch(e){msg(`${f.name} açılamadı`,4000)}
+  }
+  if(cur<0)cur=0;list();sync();render();msg(`${fs.length} fotoğraf eklendi`,1800);
+}
+function list(){
+  const L=$('#list');L.textContent='';
+  items.forEach((x,i)=>{const b=document.createElement('button');b.className='it'+(i==cur?' on':'');b.dataset.i=i;b.title=x.name;
+    const im=document.createElement('img');im.src=x.url;im.alt='';const sp=document.createElement('span');sp.textContent=x.name;
+    const del=document.createElement('span');del.className='x';del.textContent='×';del.dataset.del=i;del.title='Kaldır';
+    b.append(im,sp,del);L.append(b)});
+  $('#empty').hidden=items.length>0;$('#work').hidden=!items.length;
+}
+$('#list').onclick=e=>{const d=e.target.closest('[data-del]');if(d){const i=+d.dataset.del;URL.revokeObjectURL(items[i].url);items.splice(i,1);undo=undo.filter(u=>u.i!=i).map(u=>({...u,i:u.i>i?u.i-1:u.i}));$('#bUndo').disabled=!undo.length;
+  if(cur>=items.length)cur=items.length-1;list();sync();render();return}
+  const b=e.target.closest('.it');if(b){cur=+b.dataset.i;list();sync();render()}};
+
+// geometry
+const odim=x=>x.rot%180?[x.h,x.w]:[x.w,x.h];
+function orient(x,s){
+  const[ow,oh]=odim(x),c=document.createElement('canvas');c.width=Math.max(1,Math.round(ow*s));c.height=Math.max(1,Math.round(oh*s));
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.translate(c.width/2,c.height/2);g.scale(x.fh?-1:1,x.fv?-1:1);g.rotate(x.rot*Math.PI/180);
+  g.drawImage(x.bmp,-x.w*s/2,-x.h*s/2,x.w*s,x.h*s);return c;
+}
+const filt=a=>`brightness(${a.b}%) contrast(${a.c}%) saturate(${a.s}%) grayscale(${a.g}%) sepia(${a.sp}%)`+(a.bl?` blur(${a.bl}px)`:'');
+function cropPx(x){const[ow,oh]=odim(x),c=x.crop||{x:0,y:0,w:1,h:1};return{sx:c.x*ow,sy:c.y*oh,sw:Math.max(1,c.w*ow),sh:Math.max(1,c.h*oh)}}
+function target(sw,sh){
+  const m=$('#rsM').value,W=+$('#rsW').value||0,H=+$('#rsH').value||0;let w=sw,h=sh;
+  if(m=='pct'){const k=(+$('#rsPc').value||100)/100;w=sw*k;h=sh*k}
+  else if(m=='fit'){const k=Math.min(1,W?W/sw:Infinity,H?H/sh:Infinity);if(isFinite(k)){w=sw*k;h=sh*k}}
+  else if(m=='exact'){if(W&&H){w=W;h=H}else if(W){w=W;h=sh*W/sw}else if(H){h=H;w=sw*H/sh}}
+  return[Math.max(1,Math.round(w)),Math.max(1,Math.round(h))];
+}
+const fmtOf=x=>{const f=$('#fmt').value;return f=='same'?(/png|webp|jpeg/.test(x.type)?x.type:'image/png'):f};
+const ext=t=>({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[t];
+function output(x){
+  const o=orient(x,1),{sx,sy,sw,sh}=cropPx(x),[tw,th]=target(sw,sh),type=fmtOf(x);
+  const c=document.createElement('canvas');c.width=tw;c.height=th;const g=c.getContext('2d');
+  if(type=='image/jpeg'){g.fillStyle='#fff';g.fillRect(0,0,tw,th)}
+  g.filter=filt(x.adj);g.imageSmoothingQuality='high';g.drawImage(o,sx,sy,sw,sh,0,0,tw,th);
+  return new Promise(r=>c.toBlob(r,type,+$('#q').value/100));
+}
+
+// preview
+const pv=$('#pv'),ov=$('#ov');
+function render(){
+  const x=it();if(!x)return;
+  const[ow,oh]=odim(x),s=Math.min(1,1400/Math.max(ow,oh)),o=orient(x,s);
+  pv.width=o.width;pv.height=o.height;pv.getContext('2d').drawImage(o,0,0);pv.style.filter=filt(x.adj);
+  ov.width=pv.width;ov.height=pv.height;paintOv();info();
+}
+function paintOv(){
+  const x=it(),g=ov.getContext('2d'),W=ov.width,H=ov.height;g.clearRect(0,0,W,H);if(!x||!x.crop)return;
+  const c=x.crop;g.fillStyle='rgba(12,14,18,.6)';g.beginPath();g.rect(0,0,W,H);g.rect(c.x*W,c.y*H,c.w*W,c.h*H);g.fill('evenodd');
+  g.strokeStyle='#fff';g.lineWidth=Math.max(1.5,W/500);g.strokeRect(c.x*W,c.y*H,c.w*W,c.h*H);
+  g.strokeStyle='rgba(255,255,255,.45)';g.lineWidth=1;g.beginPath();
+  for(const k of[1/3,2/3]){g.moveTo((c.x+c.w*k)*W,c.y*H);g.lineTo((c.x+c.w*k)*W,(c.y+c.h)*H);g.moveTo(c.x*W,(c.y+c.h*k)*H);g.lineTo((c.x+c.w)*W,(c.y+c.h*k)*H)}g.stroke();
+}
+let szT,szN=0;
+function info(){
+  const x=it();if(!x)return;const{sw,sh}=cropPx(x),[tw,th]=target(sw,sh);
+  $('#dims').textContent=`${x.w}×${x.h} → ${tw}×${th} px`;
+  $('#size').innerHTML='Çıktı: <b>…</b>';clearTimeout(szT);const n=++szN;
+  szT=setTimeout(async()=>{const b=await output(x);if(n!=szN)return;const kb=b.size/1024,o=x.size/1024;
+    const sz=v=>v>1024?(v/1024).toFixed(2)+' MB':Math.round(v)+' KB';
+    $('#size').innerHTML='';$('#size').append('Çıktı: ');const bb=document.createElement('b');bb.textContent=`${tw}×${th} · ${sz(kb)} ${ext(fmtOf(x)).toUpperCase()}`;$('#size').append(bb,` (orijinal ${sz(o)})`)},350);
+}
+function sync(){const x=it();if(!x)return;ADJ.forEach(a=>{$('#a_'+a[0]).value=x.adj[a[0]];$('#o_'+a[0]).textContent=x.adj[a[0]]})}
+
+// crop interaction
+let drag=null;
+const pt=e=>{const r=ov.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
+ov.onpointerdown=e=>{const x=it();if(!x)return;const p=pt(e),c=x.crop;snap();ov.setPointerCapture(e.pointerId);
+  drag=c&&p[0]>c.x&&p[0]<c.x+c.w&&p[1]>c.y&&p[1]<c.y+c.h?{mv:true,p,c:{...c}}:{p}};
+ov.onpointermove=e=>{const x=it();if(!drag||!x)return;const p=pt(e);
+  if(drag.mv){const c=drag.c;x.crop={...c,x:Math.min(1-c.w,Math.max(0,c.x+p[0]-drag.p[0])),y:Math.min(1-c.h,Math.max(0,c.y+p[1]-drag.p[1]))}}
+  else{const a=drag.p,ar=+$('#asp').value,[ow,oh]=odim(x);let w=Math.abs(p[0]-a[0]),h=Math.abs(p[1]-a[1]);
+    if(w<.005&&h<.005)return;
+    if(ar){h=w*ow/oh/ar;const mh=p[1]<a[1]?a[1]:1-a[1];if(h>mh){h=mh;w=h*oh*ar/ow}}
+    const sx=p[0]<a[0]?a[0]-w:a[0],sy=p[1]<a[1]?a[1]-h:a[1];x.crop={x:sx,y:sy,w,h}}
+  paintOv()};
+ov.onpointerup=()=>{if(!drag)return;const x=it();if(!drag.mv&&x.crop&&(x.crop.w<.01||x.crop.h<.01))x.crop=null;if(!drag.mv&&!x.crop)undo.pop();drag=null;paintOv();info()};
+
+// controls
+$('#sliders').addEventListener('pointerdown',()=>snap());
+$('#sliders').addEventListener('keydown',()=>snap());
+$('#sliders').addEventListener('input',e=>{const x=it(),k=e.target.dataset.k;if(!x||!k)return;x.adj[k]=+e.target.value;$('#o_'+k).textContent=e.target.value;pv.style.filter=filt(x.adj);info()});
+const act=f=>()=>{const x=it();if(!x)return;snap();f(x);render()};
+$('#bRL').onclick=act(x=>{x.rot=(x.rot+270)%360;x.crop=null});
+$('#bRR').onclick=act(x=>{x.rot=(x.rot+90)%360;x.crop=null});
+$('#bFH').onclick=act(x=>{x.fh=!x.fh;if(x.crop)x.crop.x=1-x.crop.x-x.crop.w});
+$('#bFV').onclick=act(x=>{x.fv=!x.fv;if(x.crop)x.crop.y=1-x.crop.y-x.crop.h});
+$('#bCropX').onclick=act(x=>{x.crop=null});
+$('#bReset').onclick=act(x=>Object.assign(x,DEF()));
+$('#asp').onchange=()=>{const x=it(),ar=+$('#asp').value;if(!x||!ar)return;snap();const[ow,oh]=odim(x);
+  let w=1,h=ow/oh/ar;if(h>1){h=1;w=oh*ar/ow}x.crop={x:(1-w)/2,y:(1-h)/2,w,h};paintOv();info()};
+$('#bUndo').onclick=doUndo;
+$('#bCopy').onclick=()=>{const x=it();if(!x)return;items.forEach(y=>{if(y!==x){if(y.rot!=x.rot)y.crop=null;y.rot=x.rot;y.fh=x.fh;y.fv=x.fv;y.adj={...x.adj}}});msg(`Ayarlar ${items.length-1} fotoğrafa kopyalandı`,2200)};
+function rsUi(){const m=$('#rsM').value;$('#rsA').hidden=!(m=='fit'||m=='exact');$('#rsP').hidden=m!='pct';
+  $('#rsHint').textContent={none:'',pct:'Kırpılmış alanın yüzdesi.',fit:'Oran korunur, küçük fotoğraflar büyütülmez.',exact:'Tek kutuyu doldurursan oran korunur.'}[m];
+  try{localStorage.setItem('fa-rs',JSON.stringify({m,w:$('#rsW').value,h:$('#rsH').value,p:$('#rsPc').value,f:$('#fmt').value,q:$('#q').value}))}catch(e){}
+  $('#qRow').hidden=$('#fmt').value=='image/png';info()}
+['#rsM','#rsW','#rsH','#rsPc','#fmt'].forEach(s=>$(s).addEventListener('input',rsUi));
+$('#q').addEventListener('input',()=>{$('#qo').textContent=$('#q').value;rsUi()});
+try{const s=JSON.parse(localStorage.getItem('fa-rs'));if(s){$('#rsM').value=s.m;$('#rsW').value=s.w;$('#rsH').value=s.h;$('#rsPc').value=s.p;$('#fmt').value=s.f;$('#q').value=s.q;$('#qo').textContent=s.q}}catch(e){}
+rsUi();
+
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+const fname=x=>(x.name+$('#nm').value).replace(/[\\/:*?"<>|]+/g,'-')+'.'+ext(fmtOf(x));
+$('#bSave').onclick=async()=>{const x=it();if(!x)return;msg('Hazırlanıyor…');try{dl(await output(x),fname(x));msg('İndirildi',1800)}catch(e){msg('Hata: '+e.message,5000)}};
+$('#bAllZip').onclick=async()=>{try{const z=new JSZip(),used={};
+  for(let i=0;i<items.length;i++){msg(`İşleniyor… ${i+1}/${items.length}`);let n=fname(items[i]);if(used[n])n=n.replace(/(\.\w+)$/,`-${++used[n]}$1`);else used[n]=1;z.file(n,await output(items[i]))}
+  msg('ZIP hazırlanıyor…');dl(await z.generateAsync({type:'blob'}),'fotograflar.zip');msg(`${items.length} fotoğraf indirildi`,2200)}catch(e){msg('Hata: '+e.message,5000)}};
+
+$('#bAdd').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+const dz=$('#empty');dz.onclick=()=>$('#file').click();
+dz.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();$('#file').click()}};
+addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();dz.classList.add('over')}});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)dz.classList.remove('over')});
+addEventListener('drop',e=>{if(!e.dataTransfer.files.length)return;e.preventDefault();dz.classList.remove('over');addFiles(e.dataTransfer.files)});
+addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])];if(f.length)addFiles(f)});
+addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='z'){e.preventDefault();doUndo()}});
+list();
+}
+</script>
+</body>
+</html>
